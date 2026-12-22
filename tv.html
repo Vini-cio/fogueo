@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fogueo · marcador</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Black+Ops+One&display=swap" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+</head>
+<body class="tv">
+  <header class="tv-head">
+    <h1 class="brand">FOGUEO</h1>
+    <div class="tools">
+      <button id="snd" class="chip" type="button">🔇 Activar sonido</button>
+      <button id="fs" class="chip" type="button">⛶ Pantalla completa</button>
+    </div>
+  </header>
+
+  <main id="lobby" class="tv-lobby">
+    <section class="card join">
+      <p class="step">📱 Escanea con el móvil</p>
+      <div id="qr" class="qr"></div>
+      <p class="or">o entra en <b id="url">…</b></p>
+      <div id="code" class="code">····</div>
+      <p id="status" class="status">Abriendo sala…</p>
+    </section>
+    <section class="card players-card">
+      <h2>Jugadores <span id="count">0</span></h2>
+      <ul id="players" class="players"></ul>
+      <p class="hint">Toca a un jugador para sacarlo.</p>
+      <div class="setup">
+        <label>Duración
+          <select id="dur">
+            <option value="90">1:30</option>
+            <option value="120" selected>2:00</option>
+            <option value="180">3:00</option>
+            <option value="300">5:00</option>
+          </select>
+        </label>
+        <button id="start" class="btn" type="button" disabled>▶ Empezar</button>
+      </div>
+      <p class="hint">Cada jugador apunta con la cámara del móvil a los demás. Cabeza 30 · cuerpo 10 · brazos y piernas 5.</p>
+    </section>
+  </main>
+
+  <main id="game" class="tv-game hidden">
+    <div class="game-top">
+      <div id="clock" class="clock">2:00</div>
+      <button id="stop" class="chip" type="button">⏹ Terminar</button>
+    </div>
+    <div class="game-grid">
+      <ol id="board" class="board"></ol>
+      <ul id="feed" class="feed"></ul>
+    </div>
+    <div id="bigCount" class="big-count hidden"></div>
+  </main>
+
+  <main id="results" class="tv-results hidden">
+    <h2>🏆 Resultados</h2>
+    <div id="podium" class="podium"></div>
+    <div id="awards" class="awards"></div>
+    <ol id="rest" class="rest"></ol>
+    <button id="again" class="btn" type="button">🔁 Otra partida</button>
+  </main>
+
+  <script type="module" src="js/tv.js"></script>
+</body>
+</html>

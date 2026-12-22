@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f0c" />
+  <title>Fogueo · tu móvil es la mira</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Black+Ops+One&display=swap" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body class="phone">
+  <video id="cam" class="cam" playsinline muted autoplay></video>
+  <canvas id="ov" class="ov"></canvas>
+
+  <div id="hud" class="hud hidden">
+    <div class="hud-top">
+      <div class="pill"><span id="me" class="me-dot"></span><b id="score">0</b> pts</div>
+      <div id="timer" class="pill timer">--:--</div>
+      <div class="pill"><span id="rank">·</span></div>
+    </div>
+    <div id="cross" class="cross" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+    <div id="hitmark" class="hitmark" aria-hidden="true"></div>
+    <div id="pops" class="pops" aria-live="polite"></div>
+    <div id="flash" class="flash" aria-hidden="true"></div>
+    <div id="banner" class="banner hidden"></div>
+    <div class="hud-bottom">
+      <div class="ammo-box">
+        <div id="ammo" class="ammo"></div>
+        <button id="reload" class="btn-reload" type="button">⟳ Recargar</button>
+      </div>
+      <button id="fire" class="btn-fire" type="button" aria-label="Disparar">
+        <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke="currentColor" stroke-width="2"/></svg>
+      </button>
+    </div>
+    <button id="skel" class="chip skel-btn" type="button">👁 Siluetas</button>
+  </div>
+
+  <section id="sJoin" class="screen">
+    <div class="panel">
+      <h1 class="brand">FOGUEO</h1>
+      <p class="sub">Tu móvil es la mira</p>
+      <form id="joinForm" autocomplete="off">
+        <label>Código de la sala
+          <input id="code" maxlength="4" inputmode="text" autocapitalize="characters" placeholder="ABCD" required />
+        </label>
+        <label>Tu nombre
+          <input id="name" maxlength="12" placeholder="Ej. Lucía" required />
+        </label>
+        <button class="btn" type="submit">Entrar</button>
+      </form>
+      <p class="hint">¿Sin tele? <a href="play.html?solo=1">🎯 Practica solo</a></p>
+      <p id="joinErr" class="err"></p>
+    </div>
+  </section>
+
+  <section id="sSafe" class="screen hidden">
+    <div class="panel">
+      <h2>Antes de empezar</h2>
+      <ul class="rules">
+        <li>🚶 Nada de correr por escaleras ni cerca de cristales.</li>
+        <li>🪑 Aparta lo que se pueda tropezar o romper.</li>
+        <li>🙋 Apunta solo a quien está jugando.</li>
+        <li>💡 Mejor con buena luz y a 2-8 metros.</li>
+      </ul>
+      <p class="hint">Apunta con la cámara de atrás y dispara tocando la pantalla. Las caras y el cuerpo se detectan en tu propio móvil: no se envía ninguna imagen.</p>
+      <button id="camBtn" class="btn" type="button">📷 Activar cámara</button>
+      <p id="camErr" class="err"></p>
+    </div>
+  </section>
+
+  <section id="sLoad" class="screen hidden">
+    <div class="panel">
+      <div class="spinner"></div>
+      <p id="loadMsg">Cargando el detector de personas…</p>
+    </div>
+  </section>
+
+  <section id="sEnd" class="screen hidden">
+    <div class="panel">
+      <h2 id="endTitle">¡Fin!</h2>
+      <div id="endBody" class="end-body"></div>
+      <button id="againBtn" class="btn" type="button">Seguir</button>
+    </div>
+  </section>
+
+  <script type="module" src="js/play.js"></script>
+</body>
+</html>
