@@ -4,12 +4,19 @@ Tiroteo de mentira con la cámara del móvil. Apunta a tus amigos, toca la panta
 
 - **Sin apps ni cuentas:** es una web estática. La tele abre la sala y los móviles se conectan por WebRTC (PeerJS).
 - **Detección en el propio móvil:** [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) encuentra a las personas en la imagen. No se envía ninguna imagen a ningún servidor.
-- **Puntos:** cabeza 30 · cuerpo 10 · brazos y piernas 5.
+- **Puntos:** cabeza 30 · cuerpo 10 · brazos y piernas 5 · eliminación +50.
+- **Vida:** 100. Cabeza −50, cuerpo −25, brazos y piernas −10. Al llegar a 0 quedas eliminado 6 segundos y reapareces.
+
+## Cómo sabe a quién le das
+
+Al entrar, cada jugador se hace un selfie de cintura para arriba y el móvil guarda el color de su ropa. Al disparar, el móvil del que dispara mira el color del pecho de la persona a la que apunta y la tele busca, entre todos los demás jugadores, el que tenga la ropa más parecida. A ese le baja la vida, y su móvil se pone rojo y vibra con «¡Ana te ha dado!». Si nadie se parece lo bastante (alguien que no juega), los puntos cuentan pero nadie pierde vida.
+
+Por eso **cada jugador debe llevar un color bien distinto**. La tele avisa con ⚠️ si dos jugadores van de colores parecidos.
 
 ## Cómo se juega
 
 1. Abre `tv.html` en la tele o el portátil.
-2. Cada jugador escanea el QR con el móvil, escribe su nombre y activa la cámara.
+2. Cada jugador escanea el QR con el móvil, escribe su nombre, activa la cámara y se hace el selfie de la ropa.
 3. Pulsa **Empezar** en la tele. Tras la cuenta atrás, a disparar hasta que se acabe el tiempo.
 4. Al final salen el podio y los premios (mejor puntería, rey de las cabezas, gatillo fácil).
 
@@ -34,10 +41,10 @@ python3 -m http.server 8000
 | --- | --- |
 | `js/tv.js` | Sala, QR, marcador oficial, feed de impactos, podio |
 | `js/play.js` | Cámara, HUD, disparo, munición, conexión con la tele |
-| `js/detector.js` | Carga MediaPipe y decide si la mira está en cabeza, cuerpo o extremidades |
+| `js/detector.js` | Carga MediaPipe, decide si la mira está en cabeza, cuerpo o extremidades y saca el color del pecho |
 | `js/audio.js` | Sonidos sintetizados con WebAudio |
 | `js/net.js` | Constantes compartidas (prefijo de sala, colores, puntos) |
 
 ### Pendiente
 
-- Saber **a quién** le has dado (por color de ropa o con marcadores impresos) para tener vidas y eliminaciones.
+- Si el color de ropa falla mucho con poca luz, probar con marcadores impresos en el pecho.

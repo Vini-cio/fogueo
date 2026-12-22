@@ -105,3 +105,67 @@ export function aimAt(poses, w, h, px, py) {
   });
   return best;
 }
+
+// ---- Clothes colour --------------------------------------------------------
+// Average colour of the chest of one pose, as { x, y, z } (see sigDist in net.js).
+// Samples a grid inside the torso, away from the neck and the arms.
+
+const SAMPLE_W = 192;
+let sampleCanvas = null;
+
+export function torsoSig(source, lm, w, h) {
+  if (!lm) return null;
+  const sh = Math.round((SAMPLE_W * h) / w);
+  if (!sampleCanvas) sampleCanvas = document.createElement('canvas');
+  if (sampleCanvas.width !== SAMPLE_W || sampleCanvas.height !== sh) {
+    sampleCanvas.width = SAMPLE_W;
+    sampleCanvas.height = sh;
+  }
+  const g = sampleCanvas.getContext('2d', { willReadFrequently: true });
+  g.drawImage(source, 0, 0, SAMPLE_W, sh);
+  const img = g.getImageData(0, 0, SAMPLE_W, sh).data;
+
+  const P = i => [lm[i].x * SAMPLE_W, lm[i].y * sh];
+  const ls = P(11), rs = P(12);
+  const sw = Math.hypot(ls[0] - rs[0], ls[1] - rs[1]);
+  if (sw < 4) return null;
+  // If the hips are out of the picture (selfie), guess them below the shoulders.
+  const hipsSeen = Math.min(vis(lm[23]), vis(lm[24])) > 0.4;
+  const lh = hipsSeen ? P(23) : [ls[0], ls[1] + sw * 1.3];
+  const rh = hipsSeen ? P(24) : [rs[0], rs[1] + sw * 1.3];
+
+  let sx = 0, sy = 0, sz = 0, n = 0;
+  for (let v = 0.15; v <= 0.55; v += 0.05) {
+    for (let u = 0.25; u <= 0.75; u += 0.05) {
+      const top = [ls[0] + (rs[0] - ls[0]) * u, ls[1] + (rs[1] - ls[1]) * u];
+      const bot = [lh[0] + (rh[0] - lh[0]) * u, lh[1] + (rh[1] - lh[1]) * u];
+      const x = Math.round(top[0] + (bot[0] - top[0]) * v);
+      const y = Math.round(top[1] + (bot[1] - top[1]) * v);
+      if (x < 0 || y < 0 || x >= SAMPLE_W || y >= sh) continue;
+      const k = (y * SAMPLE_W + x) * 4;
+      const r = img[k] / 255, gg = img[k + 1] / 255, b = img[k + 2] / 255;
+      const max = Math.max(r, gg, b), min = Math.min(r, gg, b), c = max - min;
+      let hue = 0;
+      if (c > 0) {
+        if (max === r) hue = ((gg - b) / c) % 6;
+        else if (max === gg) hue = (b - r) / c + 2;
+        else hue = (r - gg) / c + 4;
+      }
+      hue *= Math.PI / 3;
+      sx += c * Math.cos(hue);
+      sy += c * Math.sin(hue);
+      sz += max;
+      n++;
+    }
+  }
+  if (n < 12) return null;
+  return { x: sx / n, y: sy / n, z: sz / n };
+}
+
+// Mix several signatures (several frames of the same person).
+export function meanSig(list) {
+  const ok = list.filter(Boolean);
+  if (!ok.length) return null;
+  const m = k => ok.reduce((s, o) => s + o[k], 0) / ok.length;
+  return { x: m('x'), y: m('y'), z: m('z') };
+}

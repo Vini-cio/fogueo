@@ -207,7 +207,7 @@ body.shake .cam, body.shake .ov { animation: shake .14s; }
 
 .end-score { font-family: 'Black Ops One', sans-serif; font-size: 3.4rem; color: var(--acc); }
 .end-score small { font-size: 1.2rem; color: var(--mute); }
-.end-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; margin: 1rem 0; }
+.end-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: .4rem; margin: 1rem 0; }
 .end-stats div { display: grid; font-size: .8rem; color: var(--mute); }
 .end-stats b { font-size: 1.4rem; color: var(--ink); }
 .award { background: rgba(192, 255, 63, .1); border-radius: 10px; padding: .5rem; }
@@ -248,7 +248,7 @@ body.tv { min-height: 100vh; }
 .game-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 1.5rem; margin-top: 1rem; }
 .board { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
 .board li {
-  display: grid; grid-template-columns: 2.5rem 9rem 1fr 4.5rem; align-items: center; gap: .8rem;
+  display: grid; grid-template-columns: 2.5rem 10rem 1fr auto 4.5rem; align-items: center; gap: .8rem;
   background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--c);
   border-radius: 12px; padding: .6rem 1rem; font-size: 1.4rem;
 }
@@ -293,5 +293,94 @@ body.tv { min-height: 100vh; }
 
 @media (max-width: 760px) {
   .tv-lobby, .game-grid { grid-template-columns: 1fr; }
-  .board li { grid-template-columns: 2rem 6rem 1fr 3.5rem; font-size: 1.1rem; }
+  .board li { grid-template-columns: 2rem 6rem 1fr auto 3.5rem; font-size: 1.1rem; }
 }
+
+/* ---- Selfie calibration ---- */
+.cam.mirror, .ov.mirror { transform: scaleX(-1); }
+.screen.cal { background: transparent; align-items: end; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+.cal-panel { background: rgba(20, 26, 22, .88); backdrop-filter: blur(6px); }
+.cal-panel h2 { margin-bottom: .4rem; }
+.cal-panel p { margin: 0 0 .8rem; color: var(--mute); }
+.cal-swatch { display: flex; align-items: center; justify-content: center; gap: .7rem; margin-bottom: 1rem; font-size: 1.1rem; }
+.cal-swatch span { width: 46px; height: 46px; border-radius: 12px; border: 2px solid #fff; background: #333; transition: background .3s; }
+.cal-actions { display: flex; gap: .8rem; justify-content: center; align-items: center; }
+.linkish { background: none; border: 0; color: var(--mute); text-decoration: underline; margin-top: .8rem; font-size: .85rem; }
+
+/* ---- Life and damage ---- */
+.hud-top .mid { display: grid; gap: 6px; justify-items: center; }
+.hp {
+  position: relative; width: 150px; height: 18px; border-radius: 99px; overflow: hidden;
+  background: rgba(0, 0, 0, .6); border: 1px solid rgba(255, 255, 255, .25);
+}
+.hp i { position: absolute; inset: 0 auto 0 0; width: 100%; background: #3ddc84; transition: width .25s, background .25s; }
+.hp span { position: absolute; inset: 0; display: grid; place-items: center; font-size: .75rem; font-weight: 700; text-shadow: 0 1px 2px #000; }
+
+.hurt {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 35%, rgba(200, 0, 0, .55) 75%, rgba(120, 0, 0, .9) 100%);
+}
+.hurt.on { animation: hurt .7s ease-out; }
+.hurt.on.head { animation-duration: 1s; background: radial-gradient(ellipse at center, rgba(255, 0, 0, .25) 20%, rgba(200, 0, 0, .7) 70%, rgba(110, 0, 0, .95) 100%); }
+@keyframes hurt { 0% { opacity: 1; } 100% { opacity: 0; } }
+.splats { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.splat {
+  position: absolute; width: 150px; height: 150px; transform: rotate(var(--r)) scale(var(--s));
+  background:
+    radial-gradient(circle at 50% 50%, rgba(170, 0, 10, .85) 0 22%, transparent 23%),
+    radial-gradient(circle at 20% 30%, rgba(170, 0, 10, .8) 0 9%, transparent 10%),
+    radial-gradient(circle at 78% 25%, rgba(170, 0, 10, .8) 0 7%, transparent 8%),
+    radial-gradient(circle at 70% 78%, rgba(170, 0, 10, .8) 0 10%, transparent 11%),
+    radial-gradient(circle at 25% 75%, rgba(170, 0, 10, .75) 0 6%, transparent 7%),
+    radial-gradient(circle at 50% 8%, rgba(170, 0, 10, .7) 0 4%, transparent 5%);
+  filter: blur(.5px);
+  animation: splat 1.6s ease-in forwards;
+}
+@keyframes splat {
+  0% { opacity: 0; transform: rotate(var(--r)) scale(calc(var(--s) * .4)); }
+  10% { opacity: 1; transform: rotate(var(--r)) scale(var(--s)); }
+  70% { opacity: .9; }
+  100% { opacity: 0; transform: rotate(var(--r)) scale(var(--s)) translateY(14px); }
+}
+.lowhp {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  box-shadow: inset 0 0 90px 30px rgba(200, 0, 0, .7);
+}
+.lowhp.on { animation: lowhp .85s ease-in-out infinite; }
+@keyframes lowhp { 0%, 100% { opacity: .35; } 20% { opacity: 1; } }
+body.hit-shake .cam, body.hit-shake .ov, body.hit-shake .hud-bottom { animation: hitShake .35s; }
+@keyframes hitShake {
+  15% { transform: translate(-9px, 5px) rotate(-1deg); } 35% { transform: translate(8px, -6px) rotate(1deg); }
+  55% { transform: translate(-5px, 3px); } 75% { transform: translate(3px, -2px); }
+}
+
+.toasts { position: absolute; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 96px); transform: translateX(-50%); display: grid; gap: 6px; width: max-content; max-width: 92vw; pointer-events: none; }
+.toast {
+  background: rgba(0, 0, 0, .7); border-left: 5px solid var(--c); border-radius: 8px;
+  padding: .45rem .8rem; font-size: 1rem; animation: toast 2.6s ease forwards; text-align: center;
+}
+.toast b { color: var(--c); }
+.toast.bad { background: rgba(120, 0, 0, .8); font-size: 1.15rem; font-weight: 700; }
+.toast.kill { background: rgba(40, 60, 0, .85); font-size: 1.2rem; font-weight: 700; }
+@keyframes toast { 0% { opacity: 0; transform: translateY(-10px) scale(.9); } 8% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+body.is-dead .cam { filter: grayscale(1) brightness(.45) blur(2px); transition: filter .5s; }
+.dead {
+  position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; text-align: center; gap: .5rem;
+  background: radial-gradient(ellipse at center, rgba(60, 0, 0, .3), rgba(30, 0, 0, .85));
+  animation: deadIn .5s ease-out;
+}
+.dead-title { font-family: 'Black Ops One', sans-serif; font-size: clamp(2.6rem, 14vw, 5rem); color: #ff3b3b; text-shadow: 0 0 30px rgba(255, 0, 0, .6); }
+.dead-by { font-size: 1.3rem; }
+.dead-count { font-size: 1.1rem; color: var(--mute); }
+@keyframes deadIn { from { opacity: 0; transform: scale(1.3); } }
+
+/* ---- TV extras ---- */
+.players li .pl-name { display: grid; flex: 1; min-width: 0; }
+.players li .shirt { width: 26px; height: 26px; border-radius: 8px; border: 2px solid rgba(255, 255, 255, .6); flex: none; }
+.players li small.warn { color: #ffb340; }
+.board .life { display: block; height: 5px; margin-top: 4px; background: #0b0f0c; border-radius: 99px; overflow: hidden; }
+.board .life i { display: block; height: 100%; background: #3ddc84; transition: width .3s; }
+.board li.down { opacity: .55; filter: grayscale(.6); }
+.board .kd { font-size: 1rem; color: var(--mute); white-space: nowrap; }
+.feed li.kill { background: rgba(255, 60, 60, .22); font-weight: 700; }

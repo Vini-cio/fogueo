@@ -1,8 +1,8 @@
 // Phone: camera + person detection + shooting. Talks to the TV over PeerJS (WebRTC).
 
-import { PREFIX, ZONES, send, esc } from './net.js';
+import { PREFIX, ZONES, MAX_HP, send, esc, sigCss } from './net.js';
 import { unlockAudio, sfx, buzz } from './audio.js';
-import { createDetector, aimAt, poseShape } from './detector.js';
+import { createDetector, aimAt, poseShape, torsoSig, meanSig } from './detector.js';
 
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -30,6 +30,14 @@ let ammo = MAG;
 let reloading = false;
 let lastShot = 0;
 let myColor = '#ffd23f';
+let hp = MAX_HP;
+let deadUntil = 0;
+
+// Clothes colour, taken from a selfie before playing.
+let mySig = null;
+let calibrating = false;
+let calSamples = [];
+const CAL_FRAMES = 18;
 
 // Network.
 let peer = null, conn = null;
@@ -70,7 +78,7 @@ function connect() {
     conn = peer.connect(PREFIX + joinCode, { reliable: true, serialization: 'json' });
     conn.on('open', () => {
       retries = 0;
-      send(conn, { t: 'hello', name: myName, pid });
+      send(conn, { t: 'hello', name: myName, pid, sig: mySig });
     });
     conn.on('data', onData);
     conn.on('close', lostConnection);
@@ -106,7 +114,28 @@ function onData(msg) {
       if (msg.score != null) score = msg.score;
       sfx('join');
       setPhase(msg.phase, msg.left);
+      hp = msg.hp ?? MAX_HP;
+      if (msg.deadLeft > 0) die(msg.deadBy, msg.deadColor, msg.deadLeft);
       updateHud();
+      break;
+    case 'hurt':
+      hp = msg.hp;
+      hurtFx(msg.zone, msg.by, msg.color);
+      break;
+    case 'dead':
+      hurtFx('head', msg.by, msg.color, true);
+      die(msg.by, msg.color, msg.left);
+      break;
+    case 'alive':
+      respawn();
+      break;
+    case 'tagged':
+      toast(`🎯 Le diste a <b>${esc(msg.name)}</b>`, msg.color);
+      break;
+    case 'kill':
+      sfx('kill');
+      buzz([40, 40, 40, 40, 120]);
+      toast(`☠️ Eliminaste a <b>${esc(msg.name)}</b> +${msg.bonus}`, msg.color, 'kill');
       break;
     case 'phase':
       setPhase(msg.phase, msg.left);
@@ -133,6 +162,7 @@ function onData(msg) {
 // ---- Phases ----------------------------------------------------------------
 
 let lastBeep = -1;
+let lastHeart = 0;
 function setPhase(p, left = 0) {
   const prev = phase;
   phase = p;
@@ -144,6 +174,7 @@ function setPhase(p, left = 0) {
   } else if (p === 'count') {
     score = 0; shots = 0; hits = 0; heads = 0;
     ammo = MAG; reloading = false;
+    respawn(true);
     show(null);
     updateHud();
   } else if (p === 'play') {
@@ -155,6 +186,15 @@ function setPhase(p, left = 0) {
 
 function tick(now) {
   const left = Math.max(0, endsAt - now);
+  if (deadUntil) {
+    const d = Math.ceil((deadUntil - now) / 1000);
+    $('#deadCount').textContent = d > 0 ? `Reapareces en ${d}` : 'Reapareciendo…';
+    if (now > deadUntil + 2500) respawn(true); // the TV's message got lost
+  }
+  if (phase === 'play' && !deadUntil && hp > 0 && hp <= 30 && now - lastHeart > 850) {
+    lastHeart = now;
+    sfx('heart');
+  }
   if (phase === 'count') {
     const n = Math.ceil(left / 1000);
     if (n !== lastBeep && n > 0) { lastBeep = n; sfx('beep'); }
@@ -179,6 +219,7 @@ function showEnd(r) {
   sfx('end');
   phase = 'end';
   const acc = r.shots ? Math.round((r.hits / r.shots) * 100) : 0;
+  respawn(true);
   $('#endTitle').textContent = r.rank ? (r.rank === 1 ? '🏆 ¡Has ganado!' : `Has quedado ${r.rank}º`) : '¡Tiempo!';
   $('#endBody').innerHTML = `
     <div class="end-score">${r.score} <small>pts</small></div>
@@ -187,6 +228,7 @@ function showEnd(r) {
       <div><b>${r.hits}</b>impactos</div>
       <div><b>${acc}%</b>puntería</div>
       <div><b>${r.heads}</b>cabezas</div>
+      ${r.kills != null ? `<div><b>${r.kills}</b>eliminados</div><div><b>${r.deaths}</b>caídas</div>` : ''}
     </div>
     ${(r.awards || []).map(a => `<p class="award">${esc(a)}</p>`).join('')}`;
   $('#againBtn').textContent = SOLO ? '🔁 Otra vez' : 'Seguir';
@@ -201,6 +243,21 @@ $('#againBtn').addEventListener('click', () => {
 
 // ---- Camera + detection ---------------------------------------------------
 
+async function openCamera(facing) {
+  if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+    audio: false,
+  });
+  video.srcObject = stream;
+  await video.play();
+  lastVideoTime = -1;
+  poses = [];
+  const selfie = facing === 'user';
+  video.classList.toggle('mirror', selfie);
+  ov.classList.toggle('mirror', selfie);
+}
+
 async function startCamera() {
   unlockAudio();
   $('#camErr').textContent = '';
@@ -209,12 +266,7 @@ async function startCamera() {
     return;
   }
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: false,
-    });
-    video.srcObject = stream;
-    await video.play();
+    await openCamera(SOLO ? 'environment' : 'user');
   } catch (e) {
     console.warn(e);
     $('#camErr').textContent = 'No hay permiso para la cámara. Actívalo en los ajustes del navegador y vuelve a intentarlo.';
@@ -229,6 +281,68 @@ async function startCamera() {
     return;
   }
   wakeLock();
+  requestAnimationFrame(loop);
+  if (SOLO) enterGame();
+  else startCalibration();
+}
+
+$('#camBtn').addEventListener('click', startCamera);
+
+// ---- Selfie: learn the colour of my clothes --------------------------------
+
+function startCalibration() {
+  calibrating = true;
+  calSamples = [];
+  mySig = null;
+  $('#calOk').disabled = true;
+  $('#calSwatch').style.background = '#333';
+  $('#calState').textContent = 'Buscándote…';
+  show('sCal');
+}
+
+function calibrateFrame() {
+  if (mySig) return;
+  // "Me" is the biggest person in the selfie.
+  let best = null, bestW = 0;
+  for (const lm of poses) {
+    const s = poseShape(lm, video.videoWidth, video.videoHeight);
+    if (!s) continue;
+    const w = Math.hypot(lm[11].x - lm[12].x, lm[11].y - lm[12].y);
+    if (w > bestW) { bestW = w; best = lm; }
+  }
+  if (!best) { $('#calState').textContent = 'Buscándote…'; return; }
+  const sig = torsoSig(video, best, video.videoWidth, video.videoHeight);
+  if (!sig) return;
+  calSamples.push(sig);
+  const m = meanSig(calSamples);
+  $('#calSwatch').style.background = sigCss(m);
+  if (calSamples.length < CAL_FRAMES) {
+    $('#calState').textContent = `¡Quieto! ${Math.round((calSamples.length / CAL_FRAMES) * 100)}%`;
+  } else {
+    mySig = m;
+    $('#calState').textContent = 'Este es tu color ✔';
+    $('#calOk').disabled = false;
+    sfx('join');
+    buzz(40);
+  }
+}
+
+$('#calRedo').addEventListener('click', startCalibration);
+$('#calOk').addEventListener('click', enterGame);
+$('#calSkip').addEventListener('click', () => { mySig = null; enterGame(); });
+
+async function enterGame() {
+  calibrating = false;
+  if (!SOLO) {
+    show('sLoad');
+    $('#loadMsg').textContent = 'Cambiando a la cámara de atrás…';
+    try {
+      await openCamera('environment');
+    } catch (e) {
+      $('#loadMsg').textContent = 'No se pudo abrir la cámara de atrás. Recarga la página.';
+      return;
+    }
+  }
   show(null);
   $('#hud').classList.remove('hidden');
   buildAmmo();
@@ -237,13 +351,11 @@ async function startCamera() {
     $('#rank').textContent = 'Solo';
     setPhase('count', 3000);
   } else {
+    $('#hp').classList.remove('hidden');
     banner('Conectando con la tele…');
     connect();
   }
-  requestAnimationFrame(loop);
 }
-
-$('#camBtn').addEventListener('click', startCamera);
 
 function loop(now) {
   if (detector && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
@@ -254,7 +366,12 @@ function loop(now) {
       console.warn('detect failed', e);
       poses = [];
     }
-    aim = aimAt(poses, video.videoWidth, video.videoHeight, video.videoWidth / 2, video.videoHeight / 2);
+    if (calibrating) {
+      aim = null;
+      calibrateFrame();
+    } else {
+      aim = aimAt(poses, video.videoWidth, video.videoHeight, video.videoWidth / 2, video.videoHeight / 2);
+    }
     $('#cross').dataset.on = aim ? aim.zone : '';
     drawOverlay();
   }
@@ -279,7 +396,7 @@ function drawOverlay() {
   }
   octx.setTransform(1, 0, 0, 1, 0, 0);
   octx.clearRect(0, 0, ov.width, ov.height);
-  if (!showSkel || !poses.length) return;
+  if ((!showSkel && !calibrating) || !poses.length) return;
   const { k, ox, oy } = coverMap();
   octx.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy);
   poses.forEach((lm, i) => {
@@ -327,10 +444,76 @@ function updateHud() {
   [...$('#ammo').children].forEach((el, i) => el.classList.toggle('spent', i >= ammo));
   $('#reload').classList.toggle('busy', reloading);
   $('#reload').textContent = reloading ? 'Recargando…' : '⟳ Recargar';
+  const pct = Math.max(0, hp) / MAX_HP;
+  $('#hpFill').style.width = `${pct * 100}%`;
+  $('#hpFill').style.background = pct > 0.5 ? '#3ddc84' : pct > 0.25 ? '#ffb340' : '#ff4040';
+  $('#hpText').textContent = Math.max(0, hp);
+  $('#lowhp').classList.toggle('on', hp > 0 && hp <= 30 && phase === 'play');
+}
+
+// ---- Getting hit -----------------------------------------------------------
+
+function hurtFx(zone, by, color, fatal = false) {
+  const h = $('#hurt');
+  h.className = 'hurt';
+  void h.offsetWidth;
+  h.classList.add('on', zone);
+  const n = zone === 'head' ? 3 : zone === 'body' ? 2 : 1;
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('div');
+    s.className = 'splat';
+    const edge = Math.random() < 0.5;
+    s.style.left = `${edge ? (Math.random() < 0.5 ? 2 : 70) + Math.random() * 20 : 10 + Math.random() * 70}%`;
+    s.style.top = `${edge ? 10 + Math.random() * 70 : (Math.random() < 0.5 ? 2 : 70) + Math.random() * 18}%`;
+    s.style.setProperty('--r', `${Math.random() * 360}deg`);
+    s.style.setProperty('--s', (0.7 + Math.random() * 0.8).toFixed(2));
+    $('#splats').appendChild(s);
+    setTimeout(() => s.remove(), 1600);
+  }
+  document.body.classList.remove('hit-shake'); void document.body.offsetWidth; document.body.classList.add('hit-shake');
+  if (!fatal) {
+    sfx('hurt');
+    buzz(zone === 'head' ? [120, 40, 160] : [80, 30, 80]);
+    toast(`💥 <b>${esc(by)}</b> te ha dado${zone === 'head' ? ' ¡en la cabeza!' : ''}`, color, 'bad');
+  }
+  updateHud();
+}
+
+function die(by, color, left) {
+  hp = 0;
+  deadUntil = performance.now() + left;
+  reloading = false;
+  sfx('dead');
+  buzz([300, 100, 300]);
+  $('#deadBy').innerHTML = `por <b style="color:${color}">${esc(by)}</b>`;
+  $('#dead').classList.remove('hidden');
+  document.body.classList.add('is-dead');
+  updateHud();
+}
+
+function respawn(quiet = false) {
+  const wasDead = deadUntil > 0;
+  hp = MAX_HP;
+  deadUntil = 0;
+  ammo = MAG;
+  $('#dead').classList.add('hidden');
+  document.body.classList.remove('is-dead');
+  if (wasDead && !quiet) { sfx('respawn'); buzz(60); }
+  updateHud();
+}
+
+function toast(html, color = '#fff', kind = '') {
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.style.setProperty('--c', color);
+  el.innerHTML = html;
+  $('#toasts').prepend(el);
+  while ($('#toasts').children.length > 3) $('#toasts').lastChild.remove();
+  setTimeout(() => el.remove(), 2600);
 }
 
 function reload() {
-  if (reloading || ammo === MAG || phase === 'end') return;
+  if (reloading || ammo === MAG || phase === 'end' || deadUntil) return;
   reloading = true;
   sfx('reload');
   updateHud();
@@ -343,7 +526,7 @@ function reload() {
 
 function fire() {
   const now = performance.now();
-  if (phase === 'end' || phase === 'count' || now - lastShot < FIRE_MS) return;
+  if (phase === 'end' || phase === 'count' || deadUntil || now - lastShot < FIRE_MS) return;
   if (reloading) return;
   if (ammo <= 0) { sfx('empty'); reload(); return; }
   lastShot = now;
@@ -362,7 +545,8 @@ function fire() {
       hits++;
       if (aim.zone === 'head') heads++;
       score += z.pts;
-      send(conn, { t: 'hit', zone: aim.zone });
+      const sig = torsoSig(video, poses[aim.index], video.videoWidth, video.videoHeight);
+      send(conn, { t: 'hit', zone: aim.zone, sig });
     }
   }
   updateHud();

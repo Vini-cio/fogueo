@@ -19,13 +19,25 @@
   <div id="hud" class="hud hidden">
     <div class="hud-top">
       <div class="pill"><span id="me" class="me-dot"></span><b id="score">0</b> pts</div>
-      <div id="timer" class="pill timer">--:--</div>
+      <div class="mid">
+        <div id="timer" class="pill timer">--:--</div>
+        <div id="hp" class="hp hidden"><i id="hpFill"></i><span id="hpText">100</span></div>
+      </div>
       <div class="pill"><span id="rank">·</span></div>
     </div>
     <div id="cross" class="cross" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
     <div id="hitmark" class="hitmark" aria-hidden="true"></div>
     <div id="pops" class="pops" aria-live="polite"></div>
     <div id="flash" class="flash" aria-hidden="true"></div>
+    <div id="hurt" class="hurt" aria-hidden="true"></div>
+    <div id="splats" class="splats" aria-hidden="true"></div>
+    <div id="lowhp" class="lowhp" aria-hidden="true"></div>
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+    <div id="dead" class="dead hidden">
+      <div class="dead-title">ELIMINADO</div>
+      <div id="deadBy" class="dead-by"></div>
+      <div id="deadCount" class="dead-count"></div>
+    </div>
     <div id="banner" class="banner hidden"></div>
     <div class="hud-bottom">
       <div class="ammo-box">
@@ -69,6 +81,19 @@
       <p class="hint">Apunta con la cámara de atrás y dispara tocando la pantalla. Las caras y el cuerpo se detectan en tu propio móvil: no se envía ninguna imagen.</p>
       <button id="camBtn" class="btn" type="button">📷 Activar cámara</button>
       <p id="camErr" class="err"></p>
+    </div>
+  </section>
+
+  <section id="sCal" class="screen cal hidden">
+    <div class="panel cal-panel">
+      <h2>📸 Tu ropa</h2>
+      <p id="calMsg">Ponte de cintura para arriba delante de la cámara para que los demás puedan darte.</p>
+      <div class="cal-swatch"><span id="calSwatch"></span><b id="calState">Buscándote…</b></div>
+      <div class="cal-actions">
+        <button id="calRedo" class="chip" type="button">↺ Repetir</button>
+        <button id="calOk" class="btn" type="button" disabled>Listo</button>
+      </div>
+      <button id="calSkip" class="linkish" type="button">Saltar (no podrán darte)</button>
     </div>
   </section>
 

@@ -66,6 +66,28 @@ const SOUNDS = {
     [523, 659, 784, 1046].forEach((f, i) => tone(t + i * 0.12, 0.3, f, f, 0.3, 'triangle'));
   },
   join(t) { tone(t, 0.12, 660, 990, 0.25, 'triangle'); },
+  hurt(t) {
+    noise(t, 0.18, 900, 120, 0.9);
+    tone(t, 0.25, 110, 45, 0.9, 'sine');
+    tone(t + 0.02, 0.18, 320, 180, 0.2, 'sawtooth');
+  },
+  dead(t) {
+    noise(t, 0.4, 1500, 80, 1);
+    tone(t, 0.9, 220, 40, 0.6, 'sawtooth');
+    tone(t + 0.15, 1.2, 70, 30, 0.8, 'sine');
+  },
+  respawn(t) {
+    [392, 523, 784].forEach((f, i) => tone(t + i * 0.08, 0.2, f, f * 1.01, 0.25, 'triangle'));
+  },
+  kill(t) {
+    tone(t, 0.12, 880, 880, 0.3, 'square');
+    tone(t + 0.1, 0.12, 1175, 1175, 0.3, 'square');
+    tone(t + 0.2, 0.3, 1568, 1568, 0.3, 'square');
+  },
+  heart(t) {
+    tone(t, 0.12, 60, 45, 0.9, 'sine');
+    tone(t + 0.18, 0.12, 55, 40, 0.7, 'sine');
+  },
 };
 
 export function sfx(name) {
